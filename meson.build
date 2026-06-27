@@ -3,21 +3,18 @@ project(
   'c',
   meson_version : '>= 1.8.0',
   version : '0.1',
-  default_options : ['warning_level=3'],
+  default_options : ['warning_level=3', 'c_std=gnu23'],
 )
 
-wl_dep = dependency('wayland-client')
-wl_mod = import('wayland')
-
-xdgshell_xml = wl_mod.find_protocol('xdg-shell')
-xdg_shell = wl_mod.scan_xml(xdgshell_xml)
+wayland = import('wayland')
+wl_xdg_shell = wayland.scan_xml(wayland.find_protocol('xdg-shell'))
 
 dependencies = [
-  wl_dep,
+  dependency('wayland-client'),
 ]
 
 sources = [
-  'wlc.c', xdg_shell
+  'wlc.c', 'shm.c', wl_xdg_shell
 ]
 
 exe = executable(

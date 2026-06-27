@@ -5,3 +5,6 @@ build:
 
 setup:
 	meson setup {{ builddir }}
+
+run: build
+	{{ builddir }}/wlc
