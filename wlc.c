@@ -40,6 +40,7 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
             fprintf(stderr, "failed!\n");
             exit(4);
         }
+        state->wl_shm = wl_shm;
     }
 }
 
