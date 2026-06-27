@@ -21,6 +21,19 @@ struct state {
     bool xrgb8888_supported;
 };
 
+static void handle_shm_format(void *data, [[maybe_unused]] struct wl_shm *wl_shm, uint32_t format)
+{
+    struct state *state = data;
+    if (format == WL_SHM_FORMAT_XRGB8888) {
+        fprintf(stderr, "wl_shm supports XRGB8888\n");
+        state->xrgb8888_supported = true;
+    }
+}
+
+static const struct wl_shm_listener wl_shm_listener = {
+    .format = handle_shm_format,
+};
+
 static void handle_registry_global(void *data, struct wl_registry *registry,
     uint32_t name, const char *interface, [[maybe_unused]] uint32_t version)
 {
@@ -41,6 +54,7 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
             exit(4);
         }
         state->wl_shm = wl_shm;
+        wl_shm_add_listener(state->wl_shm, &wl_shm_listener, state);
     }
 }
 
@@ -52,34 +66,6 @@ static void handle_registry_global_remove([[maybe_unused]] void *data, [[maybe_u
 static const struct wl_registry_listener wl_registry_listener = {
     .global = handle_registry_global,
     .global_remove = handle_registry_global_remove,
-};
-
-static void handle_shm_format(void *data, [[maybe_unused]] struct wl_shm *wl_shm, uint32_t format)
-{
-    struct state *state = data;
-    bool xrgb8888 = false;
-    fprintf(stderr, "wl_shm.format: format = %d\n", format);
-    if (format == WL_SHM_FORMAT_XRGB8888) {
-        fprintf(stderr, "wl_shm supports ARGB8888\n");
-        xrgb8888 = true;
-    }
-    state->xrgb8888_supported = xrgb8888;
-}
-
-static const struct wl_shm_listener wl_shm_listener = {
-    .format = handle_shm_format,
-};
-
-static void handle_wldisplay_init_callback(void *data,
-    [[maybe_unused]] struct wl_callback *wl_callback,
-    [[maybe_unused]] uint32_t cb_data)
-{
-    struct state *state = data;
-    wl_shm_add_listener(state->wl_shm, &wl_shm_listener, state);
-}
-
-static const struct wl_callback_listener wldisplay_init_callback_listener = {
-    .done = handle_wldisplay_init_callback,
 };
 
 static void setup_display_and_registry(struct state *state)
@@ -103,8 +89,6 @@ static void bind_globals(struct state *state)
     
     wl_registry_add_listener(registry, &wl_registry_listener, state);
     wl_display_roundtrip(display);
-    state->wl_display_initial_callback = wl_display_sync(display);
-    wl_callback_add_listener(state->wl_display_initial_callback, &wldisplay_init_callback_listener, state);
 }
 
 int main(void)
