@@ -18,7 +18,7 @@ struct state {
     struct wl_compositor *wl_compositor;
     struct wl_shm *wl_shm;
     struct wl_callback *wl_display_initial_callback;
-    bool argb8888_supported;
+    bool xrgb8888_supported;
 };
 
 static void handle_registry_global(void *data, struct wl_registry *registry,
@@ -57,10 +57,13 @@ static const struct wl_registry_listener wl_registry_listener = {
 static void handle_shm_format(void *data, [[maybe_unused]] struct wl_shm *wl_shm, uint32_t format)
 {
     struct state *state = data;
-    bool argb8888 = false;
-    if (format == WL_SHM_FORMAT_ARGB8888)
-        argb8888 = true;
-    state->argb8888_supported = argb8888;
+    bool xrgb8888 = false;
+    fprintf(stderr, "wl_shm.format: format = %d\n", format);
+    if (format == WL_SHM_FORMAT_XRGB8888) {
+        fprintf(stderr, "wl_shm supports ARGB8888\n");
+        xrgb8888 = true;
+    }
+    state->xrgb8888_supported = xrgb8888;
 }
 
 static const struct wl_shm_listener wl_shm_listener = {
