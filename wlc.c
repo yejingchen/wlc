@@ -11,7 +11,8 @@
 #include <wayland-client-core.h>
 #include <wayland-client-protocol.h>
 #include <wayland-client.h>
-#include <xdg-shell-client-protocol.h>
+#include "xdg-shell-client-protocol.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include "shm.h"
 
@@ -38,12 +39,17 @@ struct state {
     struct xdg_wm_base *xdg_wm_base;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *xdg_toplevel;
+    struct zxdg_decoration_manager_v1 *zxdg_decoration_manager_v1;
+    struct zxdg_toplevel_decoration_v1 *zxdg_toplevel_decoration_v1;
 
     bool cleanup_done;
 };
 
 static void state_destroy(struct state *state)
 {
+    zxdg_toplevel_decoration_v1_destroy(state->zxdg_toplevel_decoration_v1);
+    state->zxdg_toplevel_decoration_v1 = nullptr;
+
     xdg_toplevel_destroy(state->xdg_toplevel);
     state->xdg_toplevel = nullptr;
 
@@ -95,7 +101,7 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
 {
     struct state *state = data;
     if (!strcmp(interface, wl_compositor_interface.name)) {
-        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, wl_compositor_interface.name, 6);
+        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, interface, 6);
         struct wl_compositor *compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 6);
         if (!compositor) {
             fprintf(stderr, "failed!\n");
@@ -103,7 +109,7 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
         }
         state->wl_compositor = compositor;
     } else if (!strcmp(interface, wl_shm_interface.name)) {
-        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, wl_shm_interface.name, 2);
+        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, interface, 2);
         struct wl_shm *wl_shm = wl_registry_bind(registry, name, &wl_shm_interface, 2);
         if (!wl_shm) {
             fprintf(stderr, "failed!\n");
@@ -112,7 +118,7 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
         state->wl_shm = wl_shm;
         wl_shm_add_listener(state->wl_shm, &wl_shm_listener, state);
     } else if (!strcmp(interface, xdg_wm_base_interface.name)) {
-        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, xdg_wm_base_interface.name, 6);
+        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, interface, 6);
         struct xdg_wm_base *xdg_wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 6);
         if (!xdg_wm_base) {
             fprintf(stderr, "failed!\n");
@@ -120,6 +126,14 @@ static void handle_registry_global(void *data, struct wl_registry *registry,
         }
         state->xdg_wm_base = xdg_wm_base;
         xdg_wm_base_add_listener(xdg_wm_base, &xdg_wm_base_listener, state);
+    } else if (!strcmp(interface, zxdg_decoration_manager_v1_interface.name)) {
+        fprintf(stderr, "Binding to %d (%s version %d)...\n", name, interface, 2);
+        struct zxdg_decoration_manager_v1 *zxdg_decoration_manager_v1 = wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 2);
+        if (!zxdg_decoration_manager_v1) {
+            fprintf(stderr, "failed!\n");
+            exit(12);
+        }
+        state->zxdg_decoration_manager_v1 = zxdg_decoration_manager_v1;
     }
 }
 
@@ -297,18 +311,45 @@ static void make_xdg_surface(struct xdg_wm_base *xdg_wm_base, struct wl_surface 
     xdg_toplevel_set_app_id(xdg_toplevel, "com.github.yejingchen.wlc");
 }
 
+void handle_zxdg_toplevel_decoration_configure([[maybe_unused]] void *data,
+                  struct zxdg_toplevel_decoration_v1 *zxdg_toplevel_decoration_v1,
+                  uint32_t mode)
+{
+    fprintf(stderr, "zxdg_toplevel_decoration_v1.configure(mode:%d)\n", mode);
+    zxdg_toplevel_decoration_v1_set_mode(zxdg_toplevel_decoration_v1, mode);
+}
+
+static const struct zxdg_toplevel_decoration_v1_listener zxdg_toplevel_decoration_v1_listener = {
+    .configure = handle_zxdg_toplevel_decoration_configure,
+};
+
+static void add_xdg_decoration(struct xdg_toplevel *xdg_toplevel, struct state *state)
+{
+    struct zxdg_decoration_manager_v1 *zxdg_decoration_manager_v1 = state->zxdg_decoration_manager_v1;
+    struct zxdg_toplevel_decoration_v1 *zxdg_toplevel_decoration_v1 = zxdg_decoration_manager_v1_get_toplevel_decoration(zxdg_decoration_manager_v1, xdg_toplevel);
+    if (!zxdg_toplevel_decoration_v1) {
+        fprintf(stderr, "Failed to create zxdg_toplevel_decoration_v1 for xdg_toplevel!\n");
+        exit(13);
+    }
+    state->zxdg_toplevel_decoration_v1 = zxdg_toplevel_decoration_v1;
+    zxdg_toplevel_decoration_v1_add_listener(zxdg_toplevel_decoration_v1, &zxdg_toplevel_decoration_v1_listener, state);
+    zxdg_toplevel_decoration_v1_set_mode(zxdg_toplevel_decoration_v1, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+}
+
 int main(void)
 {
     struct state state = {};
     state.shm_pool_fd = -1;
     setup_display_and_registry(&state);
     bind_globals(&state);
+    wl_display_dispatch(state.wl_display);
 
     setup_shm_pool(state.wl_shm, &state);
     create_wl_buffer(state.wl_shm_pool, &state);
     draw_buffer(state.buf_data[0], 0xFFAAAA88);
     state.wl_surface = make_surface(state.wl_compositor);
     make_xdg_surface(state.xdg_wm_base, state.wl_surface, &state);
+    add_xdg_decoration(state.xdg_toplevel, &state);
     wl_surface_commit(state.wl_surface);
     
     printf("Entering event loop...\n");

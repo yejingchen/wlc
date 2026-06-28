@@ -8,13 +8,14 @@ project(
 
 wayland = import('wayland')
 wl_xdg_shell = wayland.scan_xml(wayland.find_protocol('xdg-shell'))
+xdg_decoration = wayland.scan_xml(wayland.find_protocol('xdg-decoration', state: 'unstable', version: 1))
 
 dependencies = [
   dependency('wayland-client'),
 ]
 
 sources = [
-  'wlc.c', 'shm.c', wl_xdg_shell
+  'wlc.c', 'shm.c', wl_xdg_shell, xdg_decoration
 ]
 
 exe = executable(
