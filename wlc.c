@@ -241,7 +241,7 @@ static void handle_xdg_surface_configure(void *data, struct xdg_surface *xdg_sur
 
     struct wl_surface *wl_surface = state->wl_surface;
     wl_surface_attach(wl_surface, state->wl_buffers[0], 0, 0);
-    wl_surface_damage(wl_surface, 0, 0, WIDTH, HEIGHT);
+    //wl_surface_damage(wl_surface, 0, 0, WIDTH, HEIGHT);
     wl_surface_commit(wl_surface);
     fprintf(stderr, "wl_surface commited!\n");
 
@@ -309,6 +309,8 @@ static void make_xdg_surface(struct xdg_wm_base *xdg_wm_base, struct wl_surface 
     xdg_toplevel_add_listener(xdg_toplevel, &xdg_toplevel_listener, state);
     xdg_toplevel_set_title(xdg_toplevel, "Example Wayland Client");
     xdg_toplevel_set_app_id(xdg_toplevel, "com.github.yejingchen.wlc");
+    xdg_toplevel_set_min_size(xdg_toplevel, 200, 200);
+    xdg_toplevel_set_max_size(xdg_toplevel, 200, 200);
 }
 
 void handle_zxdg_toplevel_decoration_configure([[maybe_unused]] void *data,
